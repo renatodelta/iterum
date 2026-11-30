@@ -2379,5 +2379,95 @@ Caso deseje reagendar para outra data de sua preferência ou precise de qualquer
   }
 }
 
+/**
+ * Notifica o paciente via WhatsApp (pela Sofia) quando uma consulta é agendada manualmente pelo painel.
+ */
+export async function notifyPatientAppointmentCreated(params: {
+  appointmentId?: string;
+  patientId: string;
+  patientName: string;
+  patientPhone: string;
+  startTime: Date | string;
+  clinicId?: string;
+  isReturn?: boolean;
+  origin?: 'PAINEL' | 'WHATSAPP_SOFIA' | 'SISTEMA_AUTO';
+}): Promise<{ success: boolean; message?: string }> {
+  try {
+    const { patientId, patientName, patientPhone, startTime, clinicId, isReturn = false, origin = 'PAINEL' } = params;
+
+    const cleanPhone = (patientPhone || '').split('-')[0].replace(/\D/g, '');
+    if (!cleanPhone || cleanPhone.length < 10) {
+      console.warn('⚠️ [Confirmação Agendamento] Telefone do paciente inválido para WhatsApp:', patientPhone);
+      return { success: false, message: 'Telefone inválido' };
+    }
+
+    const clinic = clinicId
+      ? await prisma.clinic.findUnique({ where: { id: clinicId } })
+      : await prisma.clinic.findFirst();
+
+    const rawDocName = clinic?.doctorName || clinic?.name || '';
+    const formattedDocName = formatDoctorHonorific(rawDocName);
+    const docPronoun = formattedDocName.startsWith('Dra') ? 'da' : 'do';
+
+    const startDate = typeof startTime === 'string' ? new Date(startTime) : startTime;
+    const dataFormatada = formatBRT(startDate, true);
+    const shortFormatted = formatBRTShort(startDate);
+
+    const rawFirstName =
+      patientName && patientName !== 'Paciente' && patientName !== 'Titular WhatsApp'
+        ? patientName.trim().split(/\s+/)[0]
+        : '';
+    const greeting = rawFirstName ? `Olá, *${rawFirstName}*! Tudo bem?` : 'Olá! Tudo bem?';
+    const tipoLabel = isReturn ? 'Retorno' : 'Consulta (1ª Vez / Nova)';
+    const addressLine = clinic?.address ? `\n📍 *Endereço:* ${clinic.address}` : '';
+
+    const confirmationMessage = `${greeting} 😊
+
+Aqui é a Sofia, secretária virtual do consultório ${docPronoun} *${formattedDocName}*.
+
+Seu agendamento foi confirmado com sucesso! 🎉
+
+📅 *Data e Horário:* ${dataFormatada}
+🩺 *Tipo:* ${tipoLabel}
+👤 *Paciente:* ${patientName}${addressLine}
+
+Caso precise remarcar ou tenha qualquer dúvida, estou à sua inteira disposição por aqui! Tenha um ótimo dia! 🩺`;
+
+    const sendRes = await sendWhatsAppMessage(cleanPhone, confirmationMessage);
+    if (!sendRes.success) {
+      console.warn(`⚠️ [Confirmação Agendamento] Falha no envio WhatsApp para ${cleanPhone}:`, sendRes.error);
+      return { success: false, message: sendRes.error || 'Falha no envio' };
+    }
+
+    if (clinic) {
+      await prisma.message.create({
+        data: {
+          clinicId: clinic.id,
+          patientId,
+          role: 'assistant',
+          content: confirmationMessage,
+        },
+      }).catch((e) => console.warn('Aviso ao registrar mensagem de confirmação no banco:', e));
+    }
+
+    logAutomationAction({
+      type: 'AGENDAMENTO',
+      title: 'Confirmação de Agendamento Enviada',
+      description: `Sofia enviou confirmação via WhatsApp para ${patientName} referente à consulta de ${dataFormatada}.`,
+      patientName,
+      patientPhone: cleanPhone,
+      appointmentDate: shortFormatted.split(' às')[0]?.trim(),
+      slotTime: shortFormatted.split(' às')[1]?.trim(),
+      origin,
+    }).catch(() => {});
+
+    console.log(`📢 [Confirmação Agendamento] Paciente ${patientName} (${cleanPhone}) notificado com sucesso via WhatsApp pela Sofia.`);
+    return { success: true };
+  } catch (error: any) {
+    console.error('❌ [Confirmação Agendamento] Erro ao notificar paciente sobre agendamento:', error);
+    return { success: false, message: error.message };
+  }
+}
+
 
 

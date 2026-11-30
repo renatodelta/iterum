@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { parseISO, addMinutes } from 'date-fns';
-import { parseBRT, notifyPatientAppointmentCancelled } from '@/lib/ai/tools';
+import { parseBRT, notifyPatientAppointmentCancelled, notifyPatientAppointmentCreated } from '@/lib/ai/tools';
 import { notifyFirstInWaitlistForVacatedSlot } from '@/lib/waitlist';
 import { requireAuth, getSession, forbiddenResponse } from '@/lib/apiAuth';
 
@@ -269,9 +269,31 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    // Notificar o paciente via WhatsApp (pela Sofia) ao criar agendamento manual
+    let patientNotified = false;
+    const targetPhone = newAppointment.patient?.phone || formattedPhone;
+    if (targetPhone) {
+      try {
+        const notifyRes = await notifyPatientAppointmentCreated({
+          appointmentId: newAppointment.id,
+          patientId: newAppointment.patientId,
+          patientName: newAppointment.patient?.name || patientName || 'Paciente',
+          patientPhone: targetPhone,
+          startTime: newAppointment.startTime,
+          clinicId: clinic.id,
+          isReturn: isReturnConsultation,
+          origin: 'PAINEL',
+        });
+        patientNotified = Boolean(notifyRes.success);
+      } catch (pErr) {
+        console.warn('⚠️ [Confirmação Agendamento] Falha ao notificar paciente via WhatsApp:', pErr);
+      }
+    }
+
     return NextResponse.json({
       success: true,
       appointment: newAppointment,
+      patientNotified,
     });
   } catch (error: any) {
     console.error('Erro em POST /api/appointments:', error);
