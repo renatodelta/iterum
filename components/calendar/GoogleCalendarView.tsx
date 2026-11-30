@@ -1379,7 +1379,10 @@ export default function GoogleCalendarView({
                             return (
                               <div
                                 key={appt.id}
-                                onClick={() => onOpenApptDetails(appt)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onOpenApptDetails(appt);
+                                }}
                                 className={`p-2.5 rounded-xl shadow-xs cursor-pointer transition active:scale-[0.99] hover:shadow-md ${badge.bg} ${badge.border} flex items-center justify-between gap-2`}
                               >
                                 <div className="min-w-0 flex-1">
@@ -1423,7 +1426,10 @@ export default function GoogleCalendarView({
                           return (
                             <div
                               key={vacSlot.time}
-                              onClick={() => onOpenNewAppt(selectedDate, vacSlot.time, vacSlot.isReturn, vacSlot.duration)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onOpenNewAppt(selectedDate, vacSlot.time, vacSlot.isReturn, vacSlot.duration);
+                              }}
                               className={`p-2.5 rounded-xl border border-dashed transition active:scale-[0.99] group/slot cursor-pointer flex items-center justify-between ${
                                 vacSlot.isReturn
                                   ? 'border-sky-300 bg-sky-50/70 hover:bg-sky-100/80 hover:border-sky-400 text-sky-950 shadow-2xs'
@@ -1454,7 +1460,10 @@ export default function GoogleCalendarView({
                         {itemsInHour.length === 0 && (
                           currentDayInfo.isActive ? (
                             <div
-                              onClick={() => onOpenNewAppt(selectedDate, hourFormatted)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onOpenNewAppt(selectedDate, hourFormatted);
+                              }}
                               className="h-9 rounded-lg hover:bg-slate-100/80 cursor-pointer flex items-center px-2 text-slate-300 hover:text-slate-500 text-xs transition"
                             >
                               + Toque para agendar em {hourFormatted}
