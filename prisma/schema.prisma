@@ -169,3 +169,21 @@ model Waitlist {
   @@map("waitlist")
 }
 
+model AutomationLog {
+  id              String   @id @default(uuid())
+  type            String
+  title           String
+  description     String
+  patientName     String   @map("patient_name")
+  patientPhone    String   @map("patient_phone")
+  patientCpf      String?  @map("patient_cpf")
+  appointmentDate String?  @map("appointment_date")
+  slotTime        String?  @map("slot_time")
+  details         String?
+  origin          String
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt(sort: Desc)])
+  @@map("automation_logs")
+}
+
