@@ -360,6 +360,7 @@ export async function PATCH(req: NextRequest) {
           startTime: newStart,
           endTime: newEnd,
           status: 'CONFIRMADO',
+          reminderSentAt: null,
           notes: notes ? `${notes} (Remarcado)` : `Remarcado manualmente pelo painel da agenda`,
         },
         include: { patient: true },
